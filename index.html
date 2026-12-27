@@ -1,0 +1,214 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đọc báo cáo ngày 越谷店</title>
+<meta name="claude:search" content="Công cụ đọc file PDF báo cáo ngày 現金管理表 của nhà hàng ngay trên trình duyệt. Chọn file để xem số liệu, soạn tin LINE và tải về bản Excel đã nhập số.">
+<style>
+:root{--bg:#f7f5f1;--card:#fff;--fg:#222;--mut:#6b665e;--acc:#1f6f54;--line:#e4e0d8;--warn:#9a4d00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161815;--card:#20231f;--fg:#eee;--mut:#a8a69e;--acc:#7fcfae;--line:#343831;--warn:#ffb870}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161815;--card:#20231f;--fg:#eee;--mut:#a8a69e;--acc:#7fcfae;--line:#343831;--warn:#ffb870}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;max-width:640px;margin-inline:auto}
+h1{font-size:1.3rem}h2{font-size:1.05rem;color:var(--acc)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+input{max-width:100%;font:inherit}p{color:var(--mut)}.w{color:var(--warn)}
+table{width:100%;border-collapse:collapse}td{padding:6px 2px;border-top:1px solid var(--line)}td+td{text-align:right;font-variant-numeric:tabular-nums}small{color:var(--mut)}
+h1{margin:0 0 4px}header{background:linear-gradient(135deg,#1f6f54,#2f8f6b);color:#fff;border-radius:18px;padding:20px 16px}header p{color:#e4f3ec;margin:0 0 14px}
+.btn{display:block;text-align:center;background:#fff;color:#155640;font-weight:700;padding:14px;border-radius:12px;cursor:pointer}
+#f{position:absolute;opacity:0;width:1px;height:1px}#f:focus-visible+.btn{outline:3px solid #ffd27a}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cards div{border:1px solid var(--line);border-radius:12px;padding:10px}.cards b{display:block;font-size:1.3rem;color:var(--acc)}
+.w{background:rgba(255,160,40,.15);border-radius:8px;padding:8px 10px;margin:6px 0}
+label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:16px}
+textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
+</style></head><body>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 4)</h1>
+<p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
+<input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
+<section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
+<div id="out" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hyperformula@2.7.1/dist/hyperformula.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const SO=["組数","レストラン客数","ケーキ客数","総客数","レストラン売上","ケーキ売上","内焼菓子","総売上","消費税","食事券","銀行入金","R予想売上","C予想売上","店内ケーキ売上","人時売上","TOピザ","パスタ","素材型","サラダセット","BD"];
+const GIO=["実績フロア","実績キッチン","実績ケーキ","実績ガーデニング","総人時","レストラン実績P/A","ケーキ実績P/A"];
+function pageText(items){
+  const rows=[];
+  for(const i of items){ if(!i.str.trim())continue; const x=i.transform[4],y=i.transform[5];
+    let r=rows.find(r=>Math.abs(r.y-y)<3); if(!r)rows.push(r={y,a:[]}); r.a.push({x,w:i.width,h:i.height||8,s:i.str}); }
+  return rows.sort((a,b)=>b.y-a.y).map(r=>{let out="",end=null;
+    for(const c of r.a.sort((a,b)=>a.x-b.x)){ if(end!==null&&c.x-end>c.h*0.25)out+=" "; out+=c.s; end=c.x+c.w; }
+    return out;}).join("\n");
+}
+function parse(raw){
+  const t=raw.normalize("NFKC"), d={}, warn=[];
+  if(!t.includes("現金管理表")||!t.includes("越谷店")) throw new Error("Đây không phải báo cáo 現金管理表 của 越谷店");
+  const m=t.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+  if(!m) throw new Error("Không đọc được ngày");
+  for(const k of [...SO,...GIO]){
+    const g=GIO.includes(k), esc=k.normalize("NFKC").replace(/\//g,"\\/");
+    const r=t.match(new RegExp("(?<![^\\s.])"+esc+"[ \\t]*"+(g?"(\\d+:\\d{2})":"(-?\\d[\\d,]*)(?![\\d:%])")));
+    if(!r)continue;
+    d[k]=g?r[1].split(":").reduce((h,p)=>h*60+ +p,0):+r[1].replace(/,/g,"");
+  }
+  for(const k of ["レストラン客数","ケーキ客数","総客数","レストラン売上","ケーキ売上","総売上","消費税","銀行入金","総人時"])
+    if(!(k in d)) warn.push("Không đọc được: "+k);
+  const chk=(name,keys,total)=>{ if([...keys,total].every(k=>k in d)){const s=keys.reduce((a,k)=>a+d[k],0);
+    if(s!==d[total]) warn.push(name+": tính được "+s.toLocaleString("vi-VN")+", báo cáo ghi "+d[total].toLocaleString("vi-VN"));}};
+  chk("Tổng khách",["レストラン客数","ケーキ客数"],"総客数");
+  chk("Tổng doanh thu",["レストラン売上","ケーキ売上"],"総売上");
+  chk("Tổng phút công",["実績フロア","実績キッチン","実績ケーキ","実績ガーデニング"],"総人時");
+  chk("Doanh thu + thuế so với tiền nộp",["総売上","消費税"],"銀行入金");
+  if(d["食事券"]===0&&/食事券\s+\d{4,}/.test(t)) warn.push("Ghi chú có 食事券 nhưng mục 食事券 = 0");
+  return {y:+m[1],mo:+m[2],day:+m[3],d,warn};
+}
+
+const ASK=[["rg","客数目標 R (名)"],["rb","R 予算比 (累計) %"],["ry","R 前年比 %"],["rk","R 客数前年比 %"],["cg","客数目標 C (名)"],["cb","C 予算比 (累計) %"],["cy","C 売上前年比 %"],["ck","C 客数前年比 %"],
+["fp","F giờ kế hoạch"],["kp","K giờ kế hoạch"],["cp","C giờ kế hoạch"],["si","累計仕入 %"],["ji","累計人件費率 %"],["ru","累計人時売上 円"],["k2","蟹 2本"],["k3","蟹 3本"]];
+function lineText(y,mo,day,d,x){
+  const q=k=>x[k]||"＿", n=k=>d[k]===undefined?"＿":d[k], man=k=>d[k]===undefined?"＿":+(d[k]/10000).toFixed(1)+"万",
+  hi=(a,b)=>d[a]===undefined||!d[b]?"＿":(d[a]/d[b]*100).toFixed(1)+"%", h=k=>d[k]===undefined?"＿":Math.round(d[k]/60),
+  cs=k=>d[k]===undefined?"＿":d[k]+"%";
+  return [`${mo}月${day}日（${"日月火水木金土"[new Date(y,mo-1,day).getDay()]}）越谷店`,"",
+  `R予算${man("R予想売上")}→実績 ${man("レストラン売上")}`,`客数目標${q("rg")}名→${n("レストラン客数")}名`,`予算比 ${q("rb")}%`,`前年比 ${q("ry")}%`,`客数前年比 ${q("rk")}%`,"",
+  `C予算${man("C予想売上")}→実${man("ケーキ売上")}`,`客数目標 ${q("cg")}名→${n("ケーキ客数")}名`,`焼き菓子 ${n("内焼菓子")}円`,`売上予算比 ${q("cb")}%`,`売上前年比 ${q("cy")}%`,`客数前年比 ${q("ck")}%`,"",
+  `F ${q("fp")}→${h("実績フロア")} コントロール指数 ${cs("指数F")}`,`K ${q("kp")}→${h("実績キッチン")} コントロール指数 ${cs("指数K")}`,`C ${q("cp")}→${h("実績ケーキ")} コントロール指数 ${cs("指数C")}`,"",
+  `当日人時 ${n("人時売上")}円`,`累計仕入 ${q("si")}%`,`累計人件費率 ${q("ji")}%`,`累計人時売上 ${q("ru")}円`,"",
+  `BD ${n("BD")}`,`TOピザ ${n("TOピザ")}`,`TOパスタ ${n("パスタ")}`,`蟹 2本 ${q("k2")}`,`蟹 3本 ${q("k3")}`].join("\n");
+}
+let WB=null;
+// Tính lại công thức ngay trên trình duyệt, sau khi đặt số của các file PDF vào ô còn trống
+function recalc(mo){
+  const sheets={};
+  for(const n of WB.SheetNames){const ws=WB.Sheets[n],g=[];
+    for(const a in ws){if(a[0]==="!")continue;const {r,c}=XLSX.utils.decode_cell(a),z=ws[a];
+      (g[r]||=[])[c]=z.f?"="+z.f.replace(/_xlfn\./g,""):z.t==="e"?null:z.v;}
+    sheets[n]=Array.from(g,row=>Array.from(row||[],v=>v??null));}
+  for(const e of DATA.values()){if(e.mo!==mo)continue;
+    for(const [s,col,,get,isTime] of MAP){const val=get(e.d),{r,c}=XLSX.utils.decode_cell(col+(e.day+3)),g=sheets[s];
+      if(!g||!Number.isFinite(val))continue;const row=g[r]||=[];
+      for(let i=0;i<=c;i++)if(row[i]===undefined)row[i]=null;
+      for(let i=0;i<r;i++)g[i]||=[];
+      if(row[c]===null||row[c]==="")row[c]=isTime?val/1440:val;}}
+  const hf=HyperFormula.buildFromSheets(sheets,{licenseKey:"gpl-v3"});
+  return (s,a)=>{const id=hf.getSheetId(s);if(id===undefined)return;const {r,c}=XLSX.utils.decode_cell(a);
+    const out=hf.getCellValue({sheet:id,row:r,col:c});return out===null||typeof out==="object"?undefined:out;};
+}
+function fromExcel(mo,day,d){
+  if(!WB)return {x:{},note:""};
+  let v;try{v=recalc(mo);}catch(e){return {x:{},note:"⚠ Không tính được công thức trong Excel: "+e.message};}
+  const num=(s,a)=>typeof v(s,a)==="number"?v(s,a):undefined;
+  const m=String(v("越谷R","A1")||"").normalize("NFKC").match(/(\d+)月度/);
+  if(!m||+m[1]!==mo) return {x:{},note:"⚠ File Excel không phải tháng "+mo+", nên không lấy số từ Excel."};
+  const row=day+3,x={},put=(k,val,dg=1)=>{if(val!==undefined&&Number.isFinite(val))x[k]=String(+val.toFixed(dg));};
+  const ratio=(a,b)=>a!==undefined&&b?a/b*100:undefined;
+  const tg=a=>{const s=WB.Sheets["客数目標"]?.[a]?.v;return num("客数目標",a)??(typeof s==="number"?s:undefined);};
+  put("rg",tg("C"+(day+2)),0); put("cg",tg("L"+(day+2)),0);
+  if(num("越谷R","O"+row)===undefined) return {x,note:"⚠ Excel chưa nhập ngày "+day+", nên chưa lấy được các tỷ lệ 予算比, 前年比 và 累計."};
+  for(const sh of ["越谷R","越谷C"]){let sum=0;for(let r=4;r<=row;r++)sum+=num(sh,"O"+r)||0;
+    if(Math.abs((num(sh,"Q"+row)??-1)-sum)>1) return {x,note:"⚠ Công cụ không tính khớp được số lũy kế, nên không lấy các tỷ lệ. Hãy mở file bằng Excel, bấm Lưu rồi chọn lại."};}
+  const pct=a=>{const n=num("越谷T",a);return n===undefined?undefined:n*100;};
+  for(const [sh,p] of [["越谷R","r"],["越谷C","c"]]) for(const [col,k] of [["S","b"],["R","y"],["I","k"]]){const n=num(sh,col+row);if(n!==undefined)put(p+k,n*100,2);}
+  put("si",pct("X"+row)); put("ji",pct("AO"+row)); put("ru",num("越谷T","AL"+row),0);
+  const gap=[];for(let i=1;i<day;i++)if(num("越谷R","O"+(i+3))===undefined)gap.push(i);
+  const miss=["rg","cg","rb","ry","rk","cb","cy","ck","si","ji","ru"].filter(k=>x[k]===undefined).map(k=>ASK.find(a=>a[0]===k)[1]);
+  return {x,note:"Đã lấy số từ Excel."+(gap.length?" ⚠ Chưa có số ngày "+gap.join(", ")+", số lũy kế có thể thiếu.":"")+(miss.length?" ⚠ Chưa lấy được: "+miss.join(", ")+".":"")};
+}
+function lineBox(box,y,mo,day,d){
+  box.append(el("h2","Tin báo cáo LINE"),el("p","Điền các số không có trong PDF. Bạn sửa được trực tiếp trong khung tin."));
+  const ex=fromExcel(mo,day,d);if(ex.note)box.append(el("p",ex.note));
+  const g=el("div",undefined,"cards"),x=ex.x,ta=el("textarea"),b=el("button","Sao chép tin","copy");
+  const draw=()=>ta.value=lineText(y,mo,day,d,x);
+  for(const [k,label] of ASK){const l=el("label",label),i=el("input");i.inputMode="decimal";i.value=x[k]||"";i.oninput=()=>{x[k]=i.value.trim();draw();};l.append(i);g.append(l);}
+  ta.rows=32;draw();
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);}catch(e){ta.select();if(!document.execCommand("copy")){b.textContent="Hãy nhấn giữ khung tin để sao chép";return;}}b.textContent="Đã sao chép ✓";};
+  box.append(g,ta,b);
+}
+const MAP=[["越谷R","F","Khách nhà hàng",d=>d["レストラン客数"]],["越谷R","O","Doanh thu nhà hàng",d=>d["レストラン売上"]],
+["越谷R","X","Giờ sàn",d=>d["実績フロア"],1],["越谷R","Z","Giờ bếp",d=>d["実績キッチン"],1],["越谷R","AC","Giờ P/A",d=>d["レストラン実績P/A"],1],
+["越谷C","F","Khách bánh",d=>d["ケーキ客数"]],["越谷C","O","Doanh thu TO",d=>d["ケーキ売上"]],["越谷C","T","Bánh tại quán",d=>d["店内ケーキ売上"]],
+["越谷C","AB","Giờ làm bánh",d=>d["実績ケーキ"],1],["越谷C","AD","Giờ P/A bánh",d=>d["ケーキ実績P/A"],1]];
+const fmt=(v,t)=>v===undefined||Number.isNaN(v)?"không đọc được":t?Math.floor(v/60)+":"+String(v%60).padStart(2,"0"):v.toLocaleString("vi-VN");
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+function table(box,title,rows){box.append(el("h2",title));const t=el("table");for(const [a,b,s] of rows){const r=t.insertRow(),c=r.insertCell();c.textContent=a;if(s){c.append(el("br"),el("small",s));}r.insertCell().textContent=b;}box.append(t);}
+const DATA=new Map(); let XBUF=null, XNAME="";
+async function fillXlsx(buf){
+  const zip=await JSZip.loadAsync(buf), rd=p=>zip.file(p).async("string");
+  let wbx=await rd("xl/workbook.xml"); const rels=await rd("xl/_rels/workbook.xml.rels");
+  const path=name=>{const id=wbx.match(new RegExp('<sheet [^>]*name="'+name+'"[^>]*r:id="([^"]+)"'))[1];
+    const rel=rels.match(new RegExp('<Relationship [^>]*Id="'+id+'"[^>]*>'))[0]; return "xl/"+rel.match(/Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/,"");};
+  const xml={}; for(const s of ["越谷R","越谷C"]) xml[s]=await rd(path(s));
+  const book=XLSX.read(buf), log=[]; let done=0;
+  const title=String(book.Sheets["越谷R"].A1?.v||"").normalize("NFKC"), month=+(title.match(/(\d+)月度/)||[])[1];
+  for(const {y,mo,day,d} of [...DATA.values()]){
+    const tag=day+"/"+mo+": ", row=day+3;
+    if(mo!==month){log.push(tag+"không khớp tháng của file Excel");continue;}
+    if(book.Sheets["越谷R"]["B"+row]?.v!=="日月火水木金土"[new Date(y,mo-1,day).getDay()]){log.push(tag+"thứ trong Excel không khớp (sai năm?)");continue;}
+    const next={...xml}; let why="";
+    for(const [s,col,label,get,isTime] of MAP){
+      const v=get(d), a=col+row, re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'), m=next[s].match(re);
+      if(!Number.isFinite(v)) why="thiếu số "+label;
+      else if(!m) why="không tìm thấy ô "+s+" "+a;
+      else if(/<(v|f|is)[ >\/]/.test(m[2]||"")) why="đã có số liệu, bỏ qua";
+      if(why)break;
+      next[s]=next[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+(isTime?v/1440:v)+'</v></c>');
+    }
+    if(why){log.push(tag+why);continue;}
+    Object.assign(xml,next); done++; log.push(tag+"đã nhập");
+  }
+  if(!done) return {log,done};
+  for(const s in xml) zip.file(path(s),xml[s]);
+  wbx=/<calcPr/.test(wbx)?wbx.replace(/<calcPr( [^>]*?)?\/>/,(_,a="")=>'<calcPr'+a.replace(/ fullCalcOnLoad="[^"]*"/,"")+' fullCalcOnLoad="1"/>'):wbx.replace("</workbook>",'<calcPr fullCalcOnLoad="1"/></workbook>');
+  zip.file("xl/workbook.xml",wbx);
+  return {log,done,zip};
+}
+async function writeExcel(){
+  const msg=document.getElementById("msg"), say=t=>msg.textContent=t;
+  if(!XBUF||!DATA.size) return say("Hãy chọn file PDF và file Excel trước.");
+  try{
+    const r=await fillXlsx(XBUF); say(r.log.join("\n")); if(!r.done)return;
+    const dl=await window.claude?.use("downloads")||{save:async({filename,data})=>{const l=document.createElement("a");l.href=URL.createObjectURL(data);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);}};
+    if(!dl) return say(msg.textContent+"\nKhông tải được file ở chế độ xem này. Hãy mở trang bằng trình duyệt.");
+    await dl.save({filename:XNAME.replace(/\.xlsx$/i,"")+"_da_nhap.xlsx",data:await r.zip.generateAsync({type:"blob",compression:"DEFLATE"})});
+    say(msg.textContent+"\nĐã tạo file mới.");
+  }catch(e){say("Không tạo được file: "+(e.message||e.code));}
+}
+const OCR=new Map();
+async function readPhoto(file,box){
+  if(OCR.has(file))return OCR.get(file);
+  const wait=el("p","Đang đọc ảnh, lần đầu có thể lâu…");box.append(wait);
+  let w;try{w=await Tesseract.createWorker("jpn");await w.setParameters({preserve_interword_spaces:"1"});
+    const text=(await w.recognize(file)).data.text.replace(/(?<=[^\x00-\x7f])[ \t]+(?=[^\x00-\x7f])/g,"");
+    OCR.set(file,text);return text;
+  }finally{wait.remove();if(w)await w.terminate();}
+}
+document.getElementById("f").onchange=async e=>{
+  const out=document.getElementById("out"),seen=new Set(),later=[];out.textContent="";DATA.clear();DATA.clear();document.getElementById("msg").textContent="";
+  for(const file of document.getElementById("f").files){const box=el("section");out.append(box);
+    try{const photo=file.type.startsWith("image/");let text="";
+      if(photo)text=await readPhoto(file,box);else{const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+      for(let i=1;i<=doc.numPages;i++)text+=pageText((await(await doc.getPage(i)).getTextContent()).items)+"\n";
+      }
+      const {y,mo,day,d,warn}=parse(text),key=y+"-"+mo+"-"+day;
+      if(seen.has(key))throw new Error("Trùng ngày "+day+"/"+mo+"/"+y);seen.add(key);DATA.set(key,{y,mo,day,d});
+      box.append(el("h2","Ngày "+day+"/"+mo+"/"+y+" (tháng "+mo+")"));
+      if(photo)box.append(el("div","⚠ Số đọc từ ảnh có thể sai. Hãy so từng số với tờ báo cáo trước khi gửi hoặc nhập Excel.","w"));
+      for(const w of warn)box.append(el("div","⚠ "+w,"w"));
+      const cards=el("div",undefined,"cards");
+      for(const [n,k] of [["Tổng doanh thu (¥)","総売上"],["Tổng khách","総客数"],["Doanh thu / giờ công (¥)","人時売上"],["Tổng giờ công","総人時"]]){const c=el("div");c.append(el("small",n),el("b",fmt(d[k],GIO.includes(k))));cards.append(c);}
+      box.append(cards);
+      const pc=(text.normalize("NFKC").split("コントロール指数")[1]||"").split("お客様")[0].match(/[\d.]+(?=%)/g)||[];if(pc.length>=3)["指数F","指数K","指数C"].forEach((k,i)=>d[k]=+pc[i]);
+      const lb=el("div");box.append(lb);later.push([lb,y,mo,day,d]);
+      table(box,"Sẽ ghi vào Excel",MAP.map(([s,c,n,g,t])=>[n,fmt(g(d),t),s+" ô "+c+(day+3)]));
+      table(box,"Tất cả số liệu",Object.entries(d).filter(([k])=>!k.startsWith("指数")).map(([k,v])=>[k,fmt(v,GIO.includes(k))]));
+    }catch(err){box.append(el("div",file.name+": "+err.message,"w"));}
+  }
+  for(const a of later)lineBox(...a);
+};
+document.getElementById("xl").onchange=async e=>{const file=e.target.files[0];
+  try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;}catch(err){WB=null;alertBox("Không đọc được file Excel");return;}
+  document.getElementById("f").onchange();};
+document.getElementById("go").onclick=writeExcel;
+function alertBox(t){document.getElementById("out").prepend(el("div",t,"w"));}
+</script></body></html>
