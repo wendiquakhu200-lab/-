@@ -1,6 +1,6 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Đọc báo cáo ngày 越谷店</title>
+<title>日報読み取り 越谷店</title>
 <meta name="claude:search" content="Công cụ đọc file PDF báo cáo ngày 現金管理表 của nhà hàng ngay trên trình duyệt. Chọn file để xem số liệu, soạn tin LINE và tải về bản Excel đã nhập số.">
 <style>
 :root{--bg:#f7f5f1;--card:#fff;--fg:#222;--mut:#6b665e;--acc:#1f6f54;--line:#e4e0d8;--warn:#9a4d00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -20,10 +20,10 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 16)</h1>
-<p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
-<input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
-<section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
+<header><h1>日報読み取り 越谷店</h1>
+<p>PDFは端末内だけで読み取ります。元のExcelは変更せず、入力済みのファイルを保存します。</p>
+<input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 PDFを選ぶ・📷 写真を撮る</label></header>
+<section><label for="xl">② Excel 数値管理表を選ぶ（任意）</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Excelに入力して保存</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
 <div id="out" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -43,11 +43,11 @@ function pageText(items){
 }
 function parse(raw){
   const t=raw.normalize("NFKC"), d={}, warn=[];
-  if(!t.includes("現金管理表")||!t.includes("越谷店")) throw new Error("Đây không phải báo cáo 現金管理表 của 越谷店");
+  if(!t.includes("現金管理表")||!t.includes("越谷店")) throw new Error("越谷店の現金管理表ではありません");
   let m=t.match(/(2\s*0\s*\d\s*\d)\s*年\s*(\d\s*\d?)\s*月\s*(\d\s*\d?)\s*日/);
   if(m)m=m.map(v=>v.replace(/\s/g,""));
   
-  if(!m) throw new Error("Không đọc được ngày. Hãy chụp gần và thẳng hơn.");
+  if(!m) throw new Error("日付が読めません。近くから真っすぐ撮ってください。");
   for(const k of [...SO,...GIO]){
     const g=GIO.includes(k), esc=k.normalize("NFKC").replace(/\//g,"\\/");
     const r=t.match(new RegExp("(?<![^\\s.])"+esc+"[ \\t]*"+(g?"(\\d+:\\d{2})":"(-?\\d[\\d,]*)(?![\\d:%])")));
@@ -55,14 +55,14 @@ function parse(raw){
     d[k]=g?r[1].split(":").reduce((h,p)=>h*60+ +p,0):+r[1].replace(/,/g,"");
   }
   for(const k of ["レストラン客数","ケーキ客数","総客数","レストラン売上","ケーキ売上","総売上","消費税","銀行入金","総人時"])
-    if(!(k in d)) warn.push("Không đọc được: "+k);
+    if(!(k in d)) warn.push("読み取れません："+k);
   const chk=(name,keys,total)=>{ if([...keys,total].every(k=>k in d)){const s=keys.reduce((a,k)=>a+d[k],0);
-    if(s!==d[total]) warn.push(name+": tính được "+s.toLocaleString("vi-VN")+", báo cáo ghi "+d[total].toLocaleString("vi-VN"));}};
-  chk("Tổng khách",["レストラン客数","ケーキ客数"],"総客数");
-  chk("Tổng doanh thu",["レストラン売上","ケーキ売上"],"総売上");
-  chk("Tổng phút công",["実績フロア","実績キッチン","実績ケーキ","実績ガーデニング"],"総人時");
-  chk("Doanh thu + thuế so với tiền nộp",["総売上","消費税"],"銀行入金");
-  if(d["食事券"]===0&&/食事券\s+\d{4,}/.test(t)) warn.push("Ghi chú có 食事券 nhưng mục 食事券 = 0");
+    if(s!==d[total]) warn.push(name+"：計算値 "+s.toLocaleString("ja-JP")+"、日報の値 "+d[total].toLocaleString("ja-JP"));}};
+  chk("客数合計",["レストラン客数","ケーキ客数"],"総客数");
+  chk("売上合計",["レストラン売上","ケーキ売上"],"総売上");
+  chk("労働時間合計",["実績フロア","実績キッチン","実績ケーキ","実績ガーデニング"],"総人時");
+  chk("売上＋税と銀行入金",["総売上","消費税"],"銀行入金");
+  if(d["食事券"]===0&&/食事券\s+\d{4,}/.test(t)) warn.push("メモに食事券がありますが、食事券欄が0です");
   // số bánh 焼きレア / 半熟: cho phép tên có thêm chữ phía sau, ví dụ "半熟チーズ 2"
   for(const k of ["焼きレア","半熟"]){const r=t.match(new RegExp(k+"[^\\s\\d:]*[ \\t]*:?[ \\t]*(\\d{1,3})(?![\\d,.:%])"));if(r)d[k]=+r[1];}
   for(const k of ["予定フロア","予定キッチン","予定ケーキ"]){const r=t.match(new RegExp(k+"[ \\t]*(\\d+:\\d{2})"));if(r)d[k]=r[1];}
@@ -70,7 +70,7 @@ function parse(raw){
 }
 
 const ASK=[["rg","客数目標 R (名)"],["rb","R 予算比 (累計) %"],["ry","R 前年比 %"],["rk","R 客数前年比 %"],["cg","客数目標 C (名)"],["cb","C 予算比 (累計) %"],["cy","C 売上前年比 %"],["ck","C 客数前年比 %"],
-["fp","F giờ kế hoạch"],["kp","K giờ kế hoạch"],["cp","C giờ kế hoạch"],["si","累計仕入 %"],["ji","累計人件費率 %"],["ru","累計人時売上 円"],["k2","蟹 2本"],["k3","蟹 3本"],["yr","焼きレア"],["hj","半熟"]];
+["fp","F 計画時間"],["kp","K 計画時間"],["cp","C 計画時間"],["si","累計仕入 %"],["ji","累計人件費率 %"],["ru","累計人時売上 円"],["k2","蟹 2本"],["k3","蟹 3本"],["yr","焼きレア"],["hj","半熟"]];
 function lineText(y,mo,day,d,x){
   const q=k=>x[k]||"＿", n=k=>d[k]===undefined?"＿":d[k], man=k=>d[k]===undefined?"＿":+(d[k]/10000).toFixed(1)+"万",
   hi=(a,b)=>d[a]===undefined||!d[b]?"＿":(d[a]/d[b]*100).toFixed(1)+"%", h=k=>d[k]===undefined?"＿":Math.floor(d[k]/60)+":"+String(d[k]%60).padStart(2,"0"),
@@ -118,7 +118,7 @@ function findCol(sheet,re){const ws=WB?.Sheets[sheet];if(!ws)return;
   for(let c=0;c<60;c++)for(let r=0;r<3;r++){const z=ws[XLSX.utils.encode_cell({r,c})];
     if(z&&re.test(String(z.v).normalize("NFKC").replace(/\s/g,"").toLowerCase()))return XLSX.utils.encode_col(c);}}
 const HOURS={"越谷R X":/^f時間$/,"越谷R Z":/^k時間$/,"越谷R AC":/p\/a時間$/,"越谷C AB":/^当日労働時間$/,"越谷C AD":/p\/a時間$/};
-const GARDEN=["越谷R","Z","Giờ ガーデニング",d=>d["実績ガーデニング"]??0,true];
+const GARDEN=["越谷R","Z","ガーデニング時間",d=>d["実績ガーデニング"]??0,true];
 function setColumns(){
   const i=MAP.indexOf(GARDEN);if(i>=0)MAP.splice(i,1);
   const lost=[];for(const e of MAP){e.key||=e[0]+" "+e[1];const re=HOURS[e.key];if(!re)continue;const col=findCol(e[0],re);if(col)e[1]=col;else lost.push(e[0]+" "+e[2]);}
@@ -127,17 +127,17 @@ function setColumns(){
 }
 function fromExcel(mo,day,d){
   if(!WB)return {x:{},note:""};
-  let v;try{v=recalc(mo);}catch(e){return {x:{},note:"⚠ Không tính được công thức trong Excel: "+e.message};}
+  let v;try{v=recalc(mo);}catch(e){return {x:{},note:"⚠ Excelの数式を計算できません："+e.message};}
   const num=(s,a)=>typeof v(s,a)==="number"?v(s,a):undefined;
   const m=String(v("越谷R","A1")||"").normalize("NFKC").match(/(\d+)月度/);
-  if(!m||+m[1]!==mo) return {x:{},note:"⚠ File Excel không phải tháng "+mo+", nên không lấy số từ Excel."};
+  if(!m||+m[1]!==mo) return {x:{},note:"⚠ Excelが"+mo+"月分ではないため、数値を取得しません。"};
   const row=day+3,x={},put=(k,val,dg=1)=>{if(val!==undefined&&Number.isFinite(val))x[k]=String(+val.toFixed(dg));};
   const ratio=(a,b)=>a!==undefined&&b?a/b*100:undefined;
   const tg=a=>{const s=WB.Sheets["客数目標"]?.[a]?.v;return num("客数目標",a)??(typeof s==="number"?s:undefined);};
   put("rg",tg("C"+(day+2)),0); put("cg",tg("L"+(day+2)),0);
-  if(num("越谷R","O"+row)===undefined) return {x,note:"⚠ Excel chưa nhập ngày "+day+", nên chưa lấy được các tỷ lệ 予算比, 前年比 và 累計."};
+  if(num("越谷R","O"+row)===undefined) return {x,note:"⚠ Excelに"+day+"日が未入力のため、予算比・前年比・累計は取得できません。"};
   for(const sh of ["越谷R","越谷C"]){let sum=0;for(let r=4;r<=row;r++)sum+=num(sh,"O"+r)||0;
-    if(Math.abs((num(sh,"Q"+row)??-1)-sum)>1) return {x,note:"⚠ Công cụ không tính khớp được số lũy kế, nên không lấy các tỷ lệ. Hãy mở file bằng Excel, bấm Lưu rồi chọn lại."};}
+    if(Math.abs((num(sh,"Q"+row)??-1)-sum)>1) return {x,note:"⚠ 累計が一致しません。Excelで開いて保存してから、選び直してください。"};}
   const pct=a=>{const n=num("越谷T",a);return n===undefined?undefined:n*100;};
   for(const [sh,p] of [["越谷R","r"],["越谷C","c"]]) for(const [col,k] of [["S","b"],["R","y"],["I","k"]]){const n=num(sh,col+row);if(n!==undefined)put(p+k,n*100,2);}
   put("si",pct("X"+row)); const fl=num("越谷","R"+(day+(day<=10?11:day<=20?12:13))); if(fl!==undefined)put("ji",fl*100); put("ru",num("越谷T","AL"+row),0);
@@ -146,28 +146,28 @@ function fromExcel(mo,day,d){
     if(n!==undefined){const min=Math.round(n<3?n*1440:n*60);x[k]=Math.floor(min/60)+":"+String(min%60).padStart(2,"0");}}
   const gap=[];for(let i=1;i<day;i++)if(num("越谷R","O"+(i+3))===undefined)gap.push(i);
   const miss=["rg","cg","rb","ry","rk","cb","cy","ck","si","ji","ru"].filter(k=>x[k]===undefined).map(k=>ASK.find(a=>a[0]===k)[1]);
-  return {x,note:"Đã lấy số từ Excel."+(gap.length?" ⚠ Chưa có số ngày "+gap.join(", ")+", số lũy kế có thể thiếu.":"")+(miss.length?" ⚠ Chưa lấy được: "+miss.join(", ")+".":"")};
+  return {x,note:"Excelから取得しました。"+(gap.length?" ⚠ 未入力の日："+gap.join(", ")+"。累計が不足する場合があります。":"")+(miss.length?" ⚠ 未取得："+miss.join(", ")+".":"")};
 }
 function lineBox(box,y,mo,day,d){
-  box.append(el("h2","Tin báo cáo LINE"),el("p","Điền các số không có trong PDF. Bạn sửa được trực tiếp trong khung tin."));
+  box.append(el("h2","LINE報告文"),el("p","PDFにない数値を入力してください。文章は直接修正できます。"));
   const ex=fromExcel(mo,day,d);if(ex.note)box.append(el("p",ex.note));
-  const g=el("div",undefined,"cards"),x=ex.x,ta=el("textarea"),b=el("button","Sao chép tin","copy");
+  const g=el("div",undefined,"cards"),x=ex.x,ta=el("textarea"),b=el("button","コピーする","copy");
   for(const [k,key] of [["yr","焼きレア"],["hj","半熟"]])if(d[key]!==undefined)x[k]=String(d[key]);
   for(const [k,key] of [["fp","予定フロア"],["kp","予定キッチン"],["cp","予定ケーキ"]])if(d[key]!==undefined)x[k]=d[key];
   const draw=()=>ta.value=lineText(y,mo,day,d,x);
   for(const [k,label] of ASK){const l=el("label",label),i=el("input");i.inputMode="decimal";i.value=x[k]||"";i.oninput=()=>{x[k]=i.value.trim();draw();};l.append(i);g.append(l);}
   ta.rows=32;draw();
-  b.onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);}catch(e){ta.select();if(!document.execCommand("copy")){b.textContent="Hãy nhấn giữ khung tin để sao chép";return;}}b.textContent="Đã sao chép ✓";};
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);}catch(e){ta.select();if(!document.execCommand("copy")){b.textContent="文章を長押ししてコピーしてください";return;}}b.textContent="コピーしました ✓";};
   box.append(g,ta,b);
 }
-const MAP=[["越谷R","F","Khách nhà hàng",d=>d["レストラン客数"]],["越谷R","O","Doanh thu nhà hàng",d=>d["レストラン売上"]],
-["越谷R","X","Giờ sàn",d=>d["実績フロア"],1],["越谷R","Z","Giờ bếp",d=>d["実績キッチン"],1],["越谷R","AC","Giờ P/A",d=>d["レストラン実績P/A"],1],
-["越谷C","F","Khách bánh",d=>d["ケーキ客数"]],["越谷C","O","Doanh thu TO",d=>d["ケーキ売上"]],["越谷C","T","Bánh tại quán",d=>d["店内ケーキ売上"]],
-["越谷C","AB","Giờ làm bánh",d=>d["実績ケーキ"],1],["越谷C","AD","Giờ P/A bánh",d=>d["ケーキ実績P/A"],1]];
-const fmt=(v,t)=>v===undefined||Number.isNaN(v)?"không đọc được":t?Math.floor(v/60)+":"+String(v%60).padStart(2,"0"):v.toLocaleString("vi-VN");
+const MAP=[["越谷R","F","レストラン客数",d=>d["レストラン客数"]],["越谷R","O","レストラン売上",d=>d["レストラン売上"]],
+["越谷R","X","フロア時間",d=>d["実績フロア"],1],["越谷R","Z","キッチン時間",d=>d["実績キッチン"],1],["越谷R","AC","P/A時間",d=>d["レストラン実績P/A"],1],
+["越谷C","F","ケーキ客数",d=>d["ケーキ客数"]],["越谷C","O","TO売上",d=>d["ケーキ売上"]],["越谷C","T","店内ケーキ",d=>d["店内ケーキ売上"]],
+["越谷C","AB","ケーキ労働時間",d=>d["実績ケーキ"],1],["越谷C","AD","ケーキP/A時間",d=>d["ケーキ実績P/A"],1]];
+const fmt=(v,t)=>v===undefined||Number.isNaN(v)?"読取不可":t?Math.floor(v/60)+":"+String(v%60).padStart(2,"0"):v.toLocaleString("ja-JP");
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 function table(box,title,rows){box.append(el("h2",title));const t=el("table");for(const [a,b,s] of rows){const r=t.insertRow(),c=r.insertCell();c.textContent=a;if(s){c.append(el("br"),el("small",s));}r.insertCell().textContent=b;}box.append(t);}
-const BUY=new Map(), BUYCOL=[["越谷R","T","Nhập hàng nhà hàng R (¥)"],["越谷C","X","Nhập hàng bánh C (¥)"]];
+const BUY=new Map(), BUYCOL=[["越谷R","T","レストラン仕入 R (¥)"],["越谷C","X","ケーキ仕入 C (¥)"]];
 const DATA=new Map(); let XBUF=null, XNAME="";
 async function fillXlsx(buf){
   const zip=await JSZip.loadAsync(buf), rd=p=>zip.file(p).async("string");
@@ -179,14 +179,14 @@ async function fillXlsx(buf){
   const title=String(book.Sheets["越谷R"].A1?.v||"").normalize("NFKC"), month=+(title.match(/(\d+)月度/)||[])[1];
   for(const {y,mo,day,d} of [...DATA.values()]){
     const tag=day+"/"+mo+": ", row=day+3;
-    if(mo!==month){log.push(tag+"không khớp tháng của file Excel");continue;}
-    if(book.Sheets["越谷R"]["B"+row]?.v!=="日月火水木金土"[new Date(y,mo-1,day).getDay()]){log.push(tag+"thứ trong Excel không khớp (sai năm?)");continue;}
+    if(mo!==month){log.push(tag+"Excelの月と一致しません");continue;}
+    if(book.Sheets["越谷R"]["B"+row]?.v!=="日月火水木金土"[new Date(y,mo-1,day).getDay()]){log.push(tag+"曜日が一致しません（年の違い？）");continue;}
     const next={...xml}; let why="";
     for(const [s,col,label,get,isTime] of MAP){
       const v=get(d), a=col+row, re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'), m=next[s].match(re);
-      if(!Number.isFinite(v)) why="thiếu số "+label;
-      else if(!m) why="không tìm thấy ô "+s+" "+a;
-      else if(/<(v|f|is)[ >\/]/.test(m[2]||"")) why="đã có số liệu, bỏ qua";
+      if(!Number.isFinite(v)) why="数値なし："+label;
+      else if(!m) why="セルがありません："+s+" "+a;
+      else if(/<(v|f|is)[ >\/]/.test(m[2]||"")) why="入力済みのためスキップ";
       if(why)break;
       next[s]=next[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+(isTime?v/1440:v)+'</v></c>');
     }
@@ -195,7 +195,7 @@ async function fillXlsx(buf){
       const a=col+row, re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'), m=base[s].match(re);
       if(!m||/<(v|f|is)[ >\/]/.test(m[2]||"")){full.push(s+" "+a);return;}
       base[s]=base[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+buy[i]+'</v></c>');bought.push(s+" "+a);});
-    const note=(bought.length?", đã ghi nhập hàng "+bought.join(", "):"")+(full.length?", ô nhập hàng đã có số: "+full.join(", "):"");
+    const note=(bought.length?"、仕入を入力："+bought.join(", "):"")+(full.length?"、仕入は入力済み："+full.join(", "):"");
     if(why){if(bought.length){Object.assign(xml,base);done++;days.push([y,mo,day]);}log.push(tag+why+note);continue;}
     // Bảng FL (sheet 越谷): F = doanh thu R+C, N = giờ P/A của R+C
     const fr=day+(day<=10?11:day<=20?12:13), fl=book.Sheets["越谷"], kept=[];
@@ -208,8 +208,8 @@ async function fillXlsx(buf){
         if(!Number.isFinite(val)||z?.f||!free||!re.test(next["越谷"])){kept.push(a);continue;}
         next["越谷"]=next["越谷"].replace(re,(_,at)=>'<c r="'+a+'"'+at.replace(/ t="[^"]*"/,"")+'><v>'+val+'</v></c>');
       }
-    }else kept.push("không thấy dòng ngày "+day);
-    Object.assign(xml,next); done++;days.push([y,mo,day]); log.push(tag+"đã nhập"+note+(kept.length?" (bảng 越谷 chưa ghi: "+kept.join(", ")+")":""));
+    }else kept.push("日付の行がありません："+day);
+    Object.assign(xml,next); done++;days.push([y,mo,day]); log.push(tag+"入力しました"+note+(kept.length?" （越谷シート未入力："+kept.join(", ")+")":""));
   }
   if(!done) return {log,done};
   for(const s in xml) zip.file(path(s),xml[s]);
@@ -222,14 +222,14 @@ function fileName(days){const [y,mo,day]=[...days].sort((a,b)=>a[2]-b[2]).pop(),
   return r+"越谷報告"+r+"."+mo+"月度数値管理表_"+day+".xlsx";}
 async function writeExcel(){
   const msg=document.getElementById("msg"), say=t=>msg.textContent=t;
-  if(!XBUF||!DATA.size) return say("Hãy chọn file PDF và file Excel trước.");
+  if(!XBUF||!DATA.size) return say("先にPDFとExcelを選んでください。");
   try{
     const r=await fillXlsx(XBUF); say(r.log.join("\n")); if(!r.done)return;
     const dl=await window.claude?.use?.("downloads")||{save:async({filename,data})=>{const l=document.createElement("a");l.href=URL.createObjectURL(data);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);}};
-    if(!dl) return say(msg.textContent+"\nKhông tải được file ở chế độ xem này. Hãy mở trang bằng trình duyệt.");
+    if(!dl) return say(msg.textContent+"\nこの画面では保存できません。ブラウザで開いてください。");
     await dl.save({filename:fileName(r.days),data:await r.zip.generateAsync({type:"blob",compression:"DEFLATE"})});
-    say(msg.textContent+"\nĐã tạo file mới.");
-  }catch(e){say("Không tạo được file: "+(e.message||e.code));}
+    say(msg.textContent+"\n新しいファイルを作成しました。");
+  }catch(e){say("ファイルを作成できません："+(e.message||e.code));}
 }
 const OCR=new Map();
 async function prepare(file){
@@ -239,7 +239,7 @@ async function prepare(file){
 }
 async function readPhoto(file,box){
   if(OCR.has(file))return OCR.get(file);
-  const wait=el("p","Đang đọc ảnh, lần đầu có thể lâu…");box.append(wait);
+  const wait=el("p","写真を読み取り中です…");box.append(wait);
   let w;try{w=await Tesseract.createWorker("jpn");await w.setParameters({preserve_interword_spaces:"1"});
     const text=(await w.recognize(await prepare(file))).data.text.replace(/(?<=[^\x00-\x7f])[ \t]+(?=[^\x00-\x7f])/g,"");
     OCR.set(file,text);return text;
@@ -253,21 +253,21 @@ document.getElementById("f").onchange=async e=>{
       for(let i=1;i<=doc.numPages;i++)text+=pageText((await(await doc.getPage(i)).getTextContent()).items)+"\n";
       }
       const {y,mo,day,d,warn}=parse(text),key=y+"-"+mo+"-"+day;
-      if(seen.has(key))throw new Error("Trùng ngày "+day+"/"+mo+"/"+y);seen.add(key);DATA.set(key,{y,mo,day,d});
-      box.append(el("h2","Ngày "+day+"/"+mo+"/"+y+" (tháng "+mo+")"));
-      if(photo)box.append(el("div","⚠ Số đọc từ ảnh có thể sai. Hãy so từng số với tờ báo cáo trước khi gửi hoặc nhập Excel.","w"));
+      if(seen.has(key))throw new Error("日付が重複しています："+day+"/"+mo+"/"+y);seen.add(key);DATA.set(key,{y,mo,day,d});
+      box.append(el("h2",y+"年"+mo+"月"+day+"日"));
+      if(photo)box.append(el("div","⚠ 写真の読取は誤る場合があります。送信・入力の前に日報と照合してください。","w"));
       for(const w of warn)box.append(el("div","⚠ "+w,"w"));
       const cards=el("div",undefined,"cards");
-      for(const [n,k] of [["Tổng doanh thu (¥)","総売上"],["Tổng khách","総客数"],["Doanh thu / giờ công (¥)","人時売上"],["Tổng giờ công","総人時"]]){const c=el("div");c.append(el("small",n),el("b",fmt(d[k],GIO.includes(k))));cards.append(c);}
+      for(const [n,k] of [["総売上 (¥)","総売上"],["総客数","総客数"],["人時売上 (¥)","人時売上"],["総人時","総人時"]]){const c=el("div");c.append(el("small",n),el("b",fmt(d[k],GIO.includes(k))));cards.append(c);}
       box.append(cards);
       const pc=(text.normalize("NFKC").split("コントロール指数")[1]||"").split("お客様")[0].match(/[\d.]+(?=%)/g)||[];if(pc.length>=3)["指数F","指数K","指数C"].forEach((k,i)=>d[k]=+pc[i]);
       const lb=el("div");box.append(lb);later.push([lb,y,mo,day,d]);
-      table(box,"Sẽ ghi vào Excel",MAP.map(([s,c,n,g,t])=>[n,fmt(g(d),t),s+" ô "+c+(day+3)]));
-      table(box,"Tất cả số liệu",Object.entries(d).filter(([k])=>!k.startsWith("指数")).map(([k,v])=>[k,fmt(v,GIO.includes(k))]));
+      table(box,"Excelに入力する値",MAP.map(([s,c,n,g,t])=>[n,fmt(g(d),t),s+" セル "+c+(day+3)]));
+      table(box,"すべての数値",Object.entries(d).filter(([k])=>!k.startsWith("指数")).map(([k,v])=>[k,fmt(v,GIO.includes(k))]));
     }catch(err){box.append(el("div",file.name+": "+err.message,"w"));}
   }
   for(const [lb,y,mo,day,d] of later){
-    const key=mo+"/"+day, form=el("div");lb.before(form);form.append(el("h2","Tiền nhập hàng"));
+    const key=mo+"/"+day, form=el("div");lb.before(form);form.append(el("h2","仕入金額"));
     BUYCOL.forEach(([,,label],i)=>{const l=el("label",label),inp=document.createElement("input");inp.inputMode="numeric";inp.value=BUY.get(key)?.[i]??"";
       l.style.display="block";inp.style.cssText="display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin:4px 0 10px";
       inp.onchange=()=>{const v=inp.value.normalize("NFKC").replace(/[,.¥円\s]/g,""),buy=BUY.get(key)||[];
@@ -278,7 +278,7 @@ document.getElementById("f").onchange=async e=>{
     lineBox(lb,y,mo,day,d);}
 };
 document.getElementById("xl").onchange=async e=>{const file=e.target.files[0];
-  try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;const lost=WB?setColumns():[];if(lost.length){XBUF=null;WB=null;document.getElementById("f").onchange();alertBox("Không tìm thấy cột giờ trong Excel: "+lost.join(", "));return;}}catch(err){WB=null;alertBox("Không đọc được file Excel");return;}
+  try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;const lost=WB?setColumns():[];if(lost.length){XBUF=null;WB=null;document.getElementById("f").onchange();alertBox("Excelに時間の列がありません："+lost.join(", "));return;}}catch(err){WB=null;alertBox("Excelを読み込めません");return;}
   document.getElementById("f").onchange();};
 document.getElementById("go").onclick=writeExcel;
 function alertBox(t){document.getElementById("out").prepend(el("div",t,"w"));}
