@@ -20,7 +20,7 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 11)</h1>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 13)</h1>
 <p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
 <input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
 <section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
@@ -63,11 +63,13 @@ function parse(raw){
   chk("Tổng phút công",["実績フロア","実績キッチン","実績ケーキ","実績ガーデニング"],"総人時");
   chk("Doanh thu + thuế so với tiền nộp",["総売上","消費税"],"銀行入金");
   if(d["食事券"]===0&&/食事券\s+\d{4,}/.test(t)) warn.push("Ghi chú có 食事券 nhưng mục 食事券 = 0");
+  // số bánh 焼きレア / 半熟: cho phép tên có thêm chữ phía sau, ví dụ "半熟チーズ 2"
+  for(const k of ["焼きレア","半熟"]){const r=t.match(new RegExp(k+"[^\\s\\d:]*[ \\t]*:?[ \\t]*(\\d{1,3})(?![\\d,.:%])"));if(r)d[k]=+r[1];}
   return {y:+m[1],mo:+m[2],day:+m[3],d,warn};
 }
 
 const ASK=[["rg","客数目標 R (名)"],["rb","R 予算比 (累計) %"],["ry","R 前年比 %"],["rk","R 客数前年比 %"],["cg","客数目標 C (名)"],["cb","C 予算比 (累計) %"],["cy","C 売上前年比 %"],["ck","C 客数前年比 %"],
-["fp","F giờ kế hoạch"],["kp","K giờ kế hoạch"],["cp","C giờ kế hoạch"],["si","累計仕入 %"],["ji","累計人件費率 %"],["ru","累計人時売上 円"],["k2","蟹 2本"],["k3","蟹 3本"]];
+["fp","F giờ kế hoạch"],["kp","K giờ kế hoạch"],["cp","C giờ kế hoạch"],["si","累計仕入 %"],["ji","累計人件費率 %"],["ru","累計人時売上 円"],["k2","蟹 2本"],["k3","蟹 3本"],["yr","焼きレア"],["hj","半熟"]];
 function lineText(y,mo,day,d,x){
   const q=k=>x[k]||"＿", n=k=>d[k]===undefined?"＿":d[k], man=k=>d[k]===undefined?"＿":+(d[k]/10000).toFixed(1)+"万",
   hi=(a,b)=>d[a]===undefined||!d[b]?"＿":(d[a]/d[b]*100).toFixed(1)+"%", h=k=>d[k]===undefined?"＿":Math.round(d[k]/60),
@@ -77,7 +79,7 @@ function lineText(y,mo,day,d,x){
   `C予算${man("C予想売上")}→実${man("ケーキ売上")}`,`客数目標 ${q("cg")}名→${n("ケーキ客数")}名`,`焼き菓子 ${n("内焼菓子")}円`,`売上予算比 ${q("cb")}%`,`売上前年比 ${q("cy")}%`,`客数前年比 ${q("ck")}%`,"",
   `F ${q("fp")}→${h("実績フロア")} コントロール指数 ${cs("指数F")}`,`K ${q("kp")}→${h("実績キッチン")} コントロール指数 ${cs("指数K")}`,`C ${q("cp")}→${h("実績ケーキ")} コントロール指数 ${cs("指数C")}`,"",
   `当日人時 ${n("人時売上")}円`,`累計仕入 ${q("si")}%`,`累計人件費率 ${q("ji")}%`,`累計人時売上 ${q("ru")}円`,"",
-  `BD ${n("BD")}`,`TOピザ ${n("TOピザ")}`,`TOパスタ ${n("パスタ")}`,`蟹 2本 ${q("k2")}`,`蟹 3本 ${q("k3")}`].join("\n");
+  `BD ${n("BD")}`,`TOピザ ${n("TOピザ")}`,`TOパスタ ${n("パスタ")}`,`蟹 2本 ${q("k2")}`,`蟹 3本 ${q("k3")}`,`焼きレア ${q("yr")}`,`半熟 ${q("hj")}`].join("\n");
 }
 let WB=null;
 // Tính lại công thức ngay trên trình duyệt, sau khi đặt số của các file PDF vào ô còn trống
@@ -134,6 +136,7 @@ function lineBox(box,y,mo,day,d){
   box.append(el("h2","Tin báo cáo LINE"),el("p","Điền các số không có trong PDF. Bạn sửa được trực tiếp trong khung tin."));
   const ex=fromExcel(mo,day,d);if(ex.note)box.append(el("p",ex.note));
   const g=el("div",undefined,"cards"),x=ex.x,ta=el("textarea"),b=el("button","Sao chép tin","copy");
+  for(const [k,key] of [["yr","焼きレア"],["hj","半熟"]])if(d[key]!==undefined)x[k]=String(d[key]);
   const draw=()=>ta.value=lineText(y,mo,day,d,x);
   for(const [k,label] of ASK){const l=el("label",label),i=el("input");i.inputMode="decimal";i.value=x[k]||"";i.oninput=()=>{x[k]=i.value.trim();draw();};l.append(i);g.append(l);}
   ta.rows=32;draw();
