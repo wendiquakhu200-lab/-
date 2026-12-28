@@ -20,7 +20,7 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 15)</h1>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 16)</h1>
 <p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
 <input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
 <section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
@@ -105,7 +105,7 @@ function recalc(mo){
   // bảng FL (越谷): điền doanh thu R+C và giờ P/A của ngày trong PDF trước khi tính
   for(const e of DATA.values()){const g=sheets["越谷"],ws=WB.Sheets["越谷"];if(e.mo!==mo||!g)continue;
     const fr=e.day+(e.day<=10?11:e.day<=20?12:13),d=e.d;
-    for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",(d["レストラン実績P/A"]+d["ケーキ実績P/A"])/1440]]){
+    for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",(d["レストラン実績P/A"]+d["ケーキ実績P/A"]+(d["実績ガーデニング"]??0))/1440]]){
       const z=ws[col+fr],{r,c}=XLSX.utils.decode_cell(col+fr);
       if(!Number.isFinite(val)||z?.f||!(!z||z.v===undefined||(col==="F"&&z.v===ws["D"+fr]?.v)))continue;
       g[r]||=[];for(let j=0;j<=c;j++)if(g[r][j]===undefined)g[r][j]=null;g[r][c]=val;}}
@@ -200,7 +200,7 @@ async function fillXlsx(buf){
     // Bảng FL (sheet 越谷): F = doanh thu R+C, N = giờ P/A của R+C
     const fr=day+(day<=10?11:day<=20?12:13), fl=book.Sheets["越谷"], kept=[];
     if(+fl?.["B"+fr]?.v===day){
-      const hrs=d["レストラン実績P/A"]+d["ケーキ実績P/A"];
+      const hrs=d["レストラン実績P/A"]+d["ケーキ実績P/A"]+(d["実績ガーデニング"]??0);
       for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",hrs/1440]]){
         const a=col+fr, z=fl[a], re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)');
         // ngày chưa tới, F đang để tạm bằng mục tiêu (cột D) nên được ghi đè
