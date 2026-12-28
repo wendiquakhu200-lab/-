@@ -266,7 +266,11 @@ document.getElementById("f").onchange=async e=>{
       box.append(cards);
       const pc=(text.normalize("NFKC").split("コントロール指数")[1]||"").split("お客様")[0].match(/[\d.]+(?=%)/g)||[];if(pc.length>=3)["指数F","指数K","指数C"].forEach((k,i)=>d[k]=+pc[i]);
       const lb=el("div");box.append(lb);later.push([lb,y,mo,day,d]);
-      table(box,"Excelに入力する値",MAP.map(([s,c,n,g,t])=>[n,fmt(g(d),t),s+" セル "+c+(day+3)]));
+      const flr=day+(day<=10?11:day<=20?12:13);
+      table(box,"Excelに入力する値",MAP.map(([s,c,n,g,t])=>[n,fmt(g(d),t),s+" セル "+c+(day+3)]).concat([
+        ["売上 (R+C)",fmt(d["レストラン売上"]+d["ケーキ売上"]),"越谷 セル F"+flr],
+        ["P/A時間 (R+C)",fmt(d["レストラン実績P/A"]+d["ケーキ実績P/A"]+(d["実績ガーデニング"]??0),1),"越谷 セル N"+flr]
+      ]));
       table(box,"すべての数値",Object.entries(d).filter(([k])=>!k.startsWith("指数")).map(([k,v])=>[k,fmt(v,GIO.includes(k))]));
     }catch(err){box.append(el("div",file.name+": "+err.message,"w"));}
   }
