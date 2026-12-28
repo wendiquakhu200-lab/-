@@ -20,7 +20,7 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 4)</h1>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 10)</h1>
 <p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
 <input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
 <section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
@@ -44,8 +44,10 @@ function pageText(items){
 function parse(raw){
   const t=raw.normalize("NFKC"), d={}, warn=[];
   if(!t.includes("現金管理表")||!t.includes("越谷店")) throw new Error("Đây không phải báo cáo 現金管理表 của 越谷店");
-  const m=t.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-  if(!m) throw new Error("Không đọc được ngày");
+  let m=t.match(/(2\s*0\s*\d\s*\d)\s*年\s*(\d\s*\d?)\s*月\s*(\d\s*\d?)\s*日/);
+  if(m)m=m.map(v=>v.replace(/\s/g,""));
+  
+  if(!m) throw new Error("Không đọc được ngày. Hãy chụp gần và thẳng hơn.");
   for(const k of [...SO,...GIO]){
     const g=GIO.includes(k), esc=k.normalize("NFKC").replace(/\//g,"\\/");
     const r=t.match(new RegExp("(?<![^\\s.])"+esc+"[ \\t]*"+(g?"(\\d+:\\d{2})":"(-?\\d[\\d,]*)(?![\\d:%])")));
@@ -81,9 +83,11 @@ let WB=null;
 // Tính lại công thức ngay trên trình duyệt, sau khi đặt số của các file PDF vào ô còn trống
 function recalc(mo){
   const sheets={};
+  // tên sheet tiếng Nhật phải đặt trong dấu nháy thì công thức mới đọc được
+  const ref=new RegExp("(^|[^'\\]])("+[...WB.SheetNames].sort((a,b)=>b.length-a.length).join("|")+")!","g");
   for(const n of WB.SheetNames){const ws=WB.Sheets[n],g=[];
     for(const a in ws){if(a[0]==="!")continue;const {r,c}=XLSX.utils.decode_cell(a),z=ws[a];
-      (g[r]||=[])[c]=z.f?"="+z.f.replace(/_xlfn\./g,""):z.t==="e"?null:z.v;}
+      (g[r]||=[])[c]=z.f?"="+z.f.replace(/_xlfn\./g,"").replace(ref,"$1'$2'!"):z.t==="e"?null:z.v;}
     sheets[n]=Array.from(g,row=>Array.from(row||[],v=>v??null));}
   for(const e of DATA.values()){if(e.mo!==mo)continue;
     for(const [s,col,,get,isTime] of MAP){const val=get(e.d),{r,c}=XLSX.utils.decode_cell(col+(e.day+3)),g=sheets[s];
@@ -91,6 +95,17 @@ function recalc(mo){
       for(let i=0;i<=c;i++)if(row[i]===undefined)row[i]=null;
       for(let i=0;i<r;i++)g[i]||=[];
       if(row[c]===null||row[c]==="")row[c]=isTime?val/1440:val;}}
+  for(const [k,buy] of BUY){const [m,day]=k.split("/").map(Number);if(m!==mo)continue;
+    BUYCOL.forEach(([s,col],i)=>{const g=sheets[s];if(!g||!Number.isFinite(buy[i]))return;const {r,c}=XLSX.utils.decode_cell(col+(day+3));
+      for(let j=0;j<=r;j++)g[j]||=[];for(let j=0;j<=c;j++)if(g[r][j]===undefined)g[r][j]=null;
+      if(g[r][c]===null)g[r][c]=buy[i];});}
+  // bảng FL (越谷): điền doanh thu R+C và giờ P/A của ngày trong PDF trước khi tính
+  for(const e of DATA.values()){const g=sheets["越谷"],ws=WB.Sheets["越谷"];if(e.mo!==mo||!g)continue;
+    const fr=e.day+(e.day<=10?11:e.day<=20?12:13),d=e.d;
+    for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",(d["レストラン実績P/A"]+d["ケーキ実績P/A"])/1440]]){
+      const z=ws[col+fr],{r,c}=XLSX.utils.decode_cell(col+fr);
+      if(!Number.isFinite(val)||z?.f||!(!z||z.v===undefined||(col==="F"&&z.v===ws["D"+fr]?.v)))continue;
+      g[r]||=[];for(let j=0;j<=c;j++)if(g[r][j]===undefined)g[r][j]=null;g[r][c]=val;}}
   const hf=HyperFormula.buildFromSheets(sheets,{licenseKey:"gpl-v3"});
   return (s,a)=>{const id=hf.getSheetId(s);if(id===undefined)return;const {r,c}=XLSX.utils.decode_cell(a);
     const out=hf.getCellValue({sheet:id,row:r,col:c});return out===null||typeof out==="object"?undefined:out;};
@@ -110,7 +125,7 @@ function fromExcel(mo,day,d){
     if(Math.abs((num(sh,"Q"+row)??-1)-sum)>1) return {x,note:"⚠ Công cụ không tính khớp được số lũy kế, nên không lấy các tỷ lệ. Hãy mở file bằng Excel, bấm Lưu rồi chọn lại."};}
   const pct=a=>{const n=num("越谷T",a);return n===undefined?undefined:n*100;};
   for(const [sh,p] of [["越谷R","r"],["越谷C","c"]]) for(const [col,k] of [["S","b"],["R","y"],["I","k"]]){const n=num(sh,col+row);if(n!==undefined)put(p+k,n*100,2);}
-  put("si",pct("X"+row)); put("ji",pct("AO"+row)); put("ru",num("越谷T","AL"+row),0);
+  put("si",pct("X"+row)); const fl=num("越谷","R"+(day+(day<=10?11:day<=20?12:13))); if(fl!==undefined)put("ji",fl*100); put("ru",num("越谷T","AL"+row),0);
   const gap=[];for(let i=1;i<day;i++)if(num("越谷R","O"+(i+3))===undefined)gap.push(i);
   const miss=["rg","cg","rb","ry","rk","cb","cy","ck","si","ji","ru"].filter(k=>x[k]===undefined).map(k=>ASK.find(a=>a[0]===k)[1]);
   return {x,note:"Đã lấy số từ Excel."+(gap.length?" ⚠ Chưa có số ngày "+gap.join(", ")+", số lũy kế có thể thiếu.":"")+(miss.length?" ⚠ Chưa lấy được: "+miss.join(", ")+".":"")};
@@ -132,13 +147,14 @@ const MAP=[["越谷R","F","Khách nhà hàng",d=>d["レストラン客数"]],["�
 const fmt=(v,t)=>v===undefined||Number.isNaN(v)?"không đọc được":t?Math.floor(v/60)+":"+String(v%60).padStart(2,"0"):v.toLocaleString("vi-VN");
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 function table(box,title,rows){box.append(el("h2",title));const t=el("table");for(const [a,b,s] of rows){const r=t.insertRow(),c=r.insertCell();c.textContent=a;if(s){c.append(el("br"),el("small",s));}r.insertCell().textContent=b;}box.append(t);}
+const BUY=new Map(), BUYCOL=[["越谷R","T","Nhập hàng nhà hàng R (¥)"],["越谷C","X","Nhập hàng bánh C (¥)"]];
 const DATA=new Map(); let XBUF=null, XNAME="";
 async function fillXlsx(buf){
   const zip=await JSZip.loadAsync(buf), rd=p=>zip.file(p).async("string");
   let wbx=await rd("xl/workbook.xml"); const rels=await rd("xl/_rels/workbook.xml.rels");
   const path=name=>{const id=wbx.match(new RegExp('<sheet [^>]*name="'+name+'"[^>]*r:id="([^"]+)"'))[1];
     const rel=rels.match(new RegExp('<Relationship [^>]*Id="'+id+'"[^>]*>'))[0]; return "xl/"+rel.match(/Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/,"");};
-  const xml={}; for(const s of ["越谷R","越谷C"]) xml[s]=await rd(path(s));
+  const xml={}; for(const s of ["越谷R","越谷C","越谷"]) xml[s]=await rd(path(s));
   const book=XLSX.read(buf), log=[]; let done=0;
   const title=String(book.Sheets["越谷R"].A1?.v||"").normalize("NFKC"), month=+(title.match(/(\d+)月度/)||[])[1];
   for(const {y,mo,day,d} of [...DATA.values()]){
@@ -154,8 +170,26 @@ async function fillXlsx(buf){
       if(why)break;
       next[s]=next[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+(isTime?v/1440:v)+'</v></c>');
     }
-    if(why){log.push(tag+why);continue;}
-    Object.assign(xml,next); done++; log.push(tag+"đã nhập");
+    const base=why?{...xml}:next, buy=BUY.get(mo+"/"+day)||[], bought=[], full=[];
+    BUYCOL.forEach(([s,col],i)=>{if(!Number.isFinite(buy[i]))return;
+      const a=col+row, re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'), m=base[s].match(re);
+      if(!m||/<(v|f|is)[ >\/]/.test(m[2]||"")){full.push(s+" "+a);return;}
+      base[s]=base[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+buy[i]+'</v></c>');bought.push(s+" "+a);});
+    const note=(bought.length?", đã ghi nhập hàng "+bought.join(", "):"")+(full.length?", ô nhập hàng đã có số: "+full.join(", "):"");
+    if(why){if(bought.length){Object.assign(xml,base);done++;}log.push(tag+why+note);continue;}
+    // Bảng FL (sheet 越谷): F = doanh thu R+C, N = giờ P/A của R+C
+    const fr=day+(day<=10?11:day<=20?12:13), fl=book.Sheets["越谷"], kept=[];
+    if(+fl?.["B"+fr]?.v===day){
+      const hrs=d["レストラン実績P/A"]+d["ケーキ実績P/A"];
+      for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",hrs/1440]]){
+        const a=col+fr, z=fl[a], re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)');
+        // ngày chưa tới, F đang để tạm bằng mục tiêu (cột D) nên được ghi đè
+        const free=!z||z.v===undefined||(col==="F"&&!z.f&&z.v===fl["D"+fr]?.v);
+        if(!Number.isFinite(val)||z?.f||!free||!re.test(next["越谷"])){kept.push(a);continue;}
+        next["越谷"]=next["越谷"].replace(re,(_,at)=>'<c r="'+a+'"'+at.replace(/ t="[^"]*"/,"")+'><v>'+val+'</v></c>');
+      }
+    }else kept.push("không thấy dòng ngày "+day);
+    Object.assign(xml,next); done++; log.push(tag+"đã nhập"+note+(kept.length?" (bảng 越谷 chưa ghi: "+kept.join(", ")+")":""));
   }
   if(!done) return {log,done};
   for(const s in xml) zip.file(path(s),xml[s]);
@@ -168,18 +202,23 @@ async function writeExcel(){
   if(!XBUF||!DATA.size) return say("Hãy chọn file PDF và file Excel trước.");
   try{
     const r=await fillXlsx(XBUF); say(r.log.join("\n")); if(!r.done)return;
-    const dl=await window.claude?.use("downloads")||{save:async({filename,data})=>{const l=document.createElement("a");l.href=URL.createObjectURL(data);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);}};
+    const dl=await window.claude?.use?.("downloads")||{save:async({filename,data})=>{const l=document.createElement("a");l.href=URL.createObjectURL(data);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);}};
     if(!dl) return say(msg.textContent+"\nKhông tải được file ở chế độ xem này. Hãy mở trang bằng trình duyệt.");
     await dl.save({filename:XNAME.replace(/\.xlsx$/i,"")+"_da_nhap.xlsx",data:await r.zip.generateAsync({type:"blob",compression:"DEFLATE"})});
     say(msg.textContent+"\nĐã tạo file mới.");
   }catch(e){say("Không tạo được file: "+(e.message||e.code));}
 }
 const OCR=new Map();
+async function prepare(file){
+  const im=await createImageBitmap(file),k=Math.min(3,3000/Math.max(im.width,im.height)),c=document.createElement("canvas");
+  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  const g=c.getContext("2d");g.filter="grayscale(1) contrast(1.5)";g.drawImage(im,0,0,c.width,c.height);return c;
+}
 async function readPhoto(file,box){
   if(OCR.has(file))return OCR.get(file);
   const wait=el("p","Đang đọc ảnh, lần đầu có thể lâu…");box.append(wait);
   let w;try{w=await Tesseract.createWorker("jpn");await w.setParameters({preserve_interword_spaces:"1"});
-    const text=(await w.recognize(file)).data.text.replace(/(?<=[^\x00-\x7f])[ \t]+(?=[^\x00-\x7f])/g,"");
+    const text=(await w.recognize(await prepare(file))).data.text.replace(/(?<=[^\x00-\x7f])[ \t]+(?=[^\x00-\x7f])/g,"");
     OCR.set(file,text);return text;
   }finally{wait.remove();if(w)await w.terminate();}
 }
@@ -204,7 +243,16 @@ document.getElementById("f").onchange=async e=>{
       table(box,"Tất cả số liệu",Object.entries(d).filter(([k])=>!k.startsWith("指数")).map(([k,v])=>[k,fmt(v,GIO.includes(k))]));
     }catch(err){box.append(el("div",file.name+": "+err.message,"w"));}
   }
-  for(const a of later)lineBox(...a);
+  for(const [lb,y,mo,day,d] of later){
+    const key=mo+"/"+day, form=el("div");lb.before(form);form.append(el("h2","Tiền nhập hàng"));
+    BUYCOL.forEach(([,,label],i)=>{const l=el("label",label),inp=document.createElement("input");inp.inputMode="numeric";inp.value=BUY.get(key)?.[i]??"";
+      l.style.display="block";inp.style.cssText="display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin:4px 0 10px";
+      inp.onchange=()=>{const v=inp.value.normalize("NFKC").replace(/[,.¥円\s]/g,""),buy=BUY.get(key)||[];
+        buy[i]=/^\d+$/.test(v)?+v:undefined;BUY.set(key,buy);
+        const old=[...lb.querySelectorAll("input")].map(x=>x.value);lb.textContent="";lineBox(lb,y,mo,day,d);
+        lb.querySelectorAll("input").forEach((x,j)=>{if(!x.value&&old[j]){x.value=old[j];x.dispatchEvent(new Event("input"));}});};
+      l.append(inp);form.append(l);});
+    lineBox(lb,y,mo,day,d);}
 };
 document.getElementById("xl").onchange=async e=>{const file=e.target.files[0];
   try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;}catch(err){WB=null;alertBox("Không đọc được file Excel");return;}
