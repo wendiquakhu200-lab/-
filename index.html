@@ -20,7 +20,7 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 14)</h1>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 15)</h1>
 <p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
 <input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
 <section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
@@ -113,6 +113,18 @@ function recalc(mo){
   return (s,a)=>{const id=hf.getSheetId(s);if(id===undefined)return;const {r,c}=XLSX.utils.decode_cell(a);
     const out=hf.getCellValue({sheet:id,row:r,col:c});return out===null||typeof out==="object"?undefined:out;};
 }
+// Mỗi tháng Excel có thể xếp cột khác nhau, nên tìm cột giờ theo tiêu đề (3 dòng đầu)
+function findCol(sheet,re){const ws=WB?.Sheets[sheet];if(!ws)return;
+  for(let c=0;c<60;c++)for(let r=0;r<3;r++){const z=ws[XLSX.utils.encode_cell({r,c})];
+    if(z&&re.test(String(z.v).normalize("NFKC").replace(/\s/g,"").toLowerCase()))return XLSX.utils.encode_col(c);}}
+const HOURS={"越谷R X":/^f時間$/,"越谷R Z":/^k時間$/,"越谷R AC":/p\/a時間$/,"越谷C AB":/^当日労働時間$/,"越谷C AD":/p\/a時間$/};
+const GARDEN=["越谷R","Z","Giờ ガーデニング",d=>d["実績ガーデニング"]??0,true];
+function setColumns(){
+  const i=MAP.indexOf(GARDEN);if(i>=0)MAP.splice(i,1);
+  const lost=[];for(const e of MAP){e.key||=e[0]+" "+e[1];const re=HOURS[e.key];if(!re)continue;const col=findCol(e[0],re);if(col)e[1]=col;else lost.push(e[0]+" "+e[2]);}
+  const g=findCol("越谷R",/^ガーデン時間$/);if(g){GARDEN[1]=g;MAP.push(GARDEN);}
+  return lost;
+}
 function fromExcel(mo,day,d){
   if(!WB)return {x:{},note:""};
   let v;try{v=recalc(mo);}catch(e){return {x:{},note:"⚠ Không tính được công thức trong Excel: "+e.message};}
@@ -129,6 +141,9 @@ function fromExcel(mo,day,d){
   const pct=a=>{const n=num("越谷T",a);return n===undefined?undefined:n*100;};
   for(const [sh,p] of [["越谷R","r"],["越谷C","c"]]) for(const [col,k] of [["S","b"],["R","y"],["I","k"]]){const n=num(sh,col+row);if(n!==undefined)put(p+k,n*100,2);}
   put("si",pct("X"+row)); const fl=num("越谷","R"+(day+(day<=10?11:day<=20?12:13))); if(fl!==undefined)put("ji",fl*100); put("ru",num("越谷T","AL"+row),0);
+  for(const [k,sh,re] of [["fp","越谷R",/^計画f$/],["kp","越谷R",/^k計画$/],["cp","越谷C",/^c計画$/]]){
+    const col=findCol(sh,re),n=col?num(sh,col+(day+3)):undefined;
+    if(n!==undefined){const min=Math.round(n<3?n*1440:n*60);x[k]=Math.floor(min/60)+":"+String(min%60).padStart(2,"0");}}
   const gap=[];for(let i=1;i<day;i++)if(num("越谷R","O"+(i+3))===undefined)gap.push(i);
   const miss=["rg","cg","rb","ry","rk","cb","cy","ck","si","ji","ru"].filter(k=>x[k]===undefined).map(k=>ASK.find(a=>a[0]===k)[1]);
   return {x,note:"Đã lấy số từ Excel."+(gap.length?" ⚠ Chưa có số ngày "+gap.join(", ")+", số lũy kế có thể thiếu.":"")+(miss.length?" ⚠ Chưa lấy được: "+miss.join(", ")+".":"")};
@@ -263,7 +278,7 @@ document.getElementById("f").onchange=async e=>{
     lineBox(lb,y,mo,day,d);}
 };
 document.getElementById("xl").onchange=async e=>{const file=e.target.files[0];
-  try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;}catch(err){WB=null;alertBox("Không đọc được file Excel");return;}
+  try{XBUF=file?await file.arrayBuffer():null;XNAME=file?file.name:"";WB=XBUF?XLSX.read(XBUF):null;const lost=WB?setColumns():[];if(lost.length){XBUF=null;WB=null;document.getElementById("f").onchange();alertBox("Không tìm thấy cột giờ trong Excel: "+lost.join(", "));return;}}catch(err){WB=null;alertBox("Không đọc được file Excel");return;}
   document.getElementById("f").onchange();};
 document.getElementById("go").onclick=writeExcel;
 function alertBox(t){document.getElementById("out").prepend(el("div",t,"w"));}
