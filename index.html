@@ -20,7 +20,7 @@ label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-
 textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
 </style></head><body>
-<header><h1>Đọc báo cáo ngày 越谷店 (bản 10)</h1>
+<header><h1>Đọc báo cáo ngày 越谷店 (bản 11)</h1>
 <p>File PDF chỉ được đọc trên máy bạn. File gốc không bị sửa; bạn tải về một bản đã nhập.</p>
 <input type="file" id="f" accept="application/pdf,image/*" multiple><label class="btn" for="f">📄 Chọn PDF hoặc 📷 chụp ảnh</label></header>
 <section><label for="xl">File Excel 数値管理表 (không bắt buộc, để tự điền số)</label><br><input type="file" id="xl" accept=".xlsx"><button class="copy" id="go">Nhập vào Excel rồi tải về</button><div id="msg" role="status" style="white-space:pre-line"></div></section>
@@ -155,7 +155,7 @@ async function fillXlsx(buf){
   const path=name=>{const id=wbx.match(new RegExp('<sheet [^>]*name="'+name+'"[^>]*r:id="([^"]+)"'))[1];
     const rel=rels.match(new RegExp('<Relationship [^>]*Id="'+id+'"[^>]*>'))[0]; return "xl/"+rel.match(/Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/,"");};
   const xml={}; for(const s of ["越谷R","越谷C","越谷"]) xml[s]=await rd(path(s));
-  const book=XLSX.read(buf), log=[]; let done=0;
+  const book=XLSX.read(buf), log=[], days=[]; let done=0;
   const title=String(book.Sheets["越谷R"].A1?.v||"").normalize("NFKC"), month=+(title.match(/(\d+)月度/)||[])[1];
   for(const {y,mo,day,d} of [...DATA.values()]){
     const tag=day+"/"+mo+": ", row=day+3;
@@ -176,7 +176,7 @@ async function fillXlsx(buf){
       if(!m||/<(v|f|is)[ >\/]/.test(m[2]||"")){full.push(s+" "+a);return;}
       base[s]=base[s].replace(re,()=>'<c r="'+a+'"'+m[1].replace(/ t="[^"]*"/,"")+'><v>'+buy[i]+'</v></c>');bought.push(s+" "+a);});
     const note=(bought.length?", đã ghi nhập hàng "+bought.join(", "):"")+(full.length?", ô nhập hàng đã có số: "+full.join(", "):"");
-    if(why){if(bought.length){Object.assign(xml,base);done++;}log.push(tag+why+note);continue;}
+    if(why){if(bought.length){Object.assign(xml,base);done++;days.push([y,mo,day]);}log.push(tag+why+note);continue;}
     // Bảng FL (sheet 越谷): F = doanh thu R+C, N = giờ P/A của R+C
     const fr=day+(day<=10?11:day<=20?12:13), fl=book.Sheets["越谷"], kept=[];
     if(+fl?.["B"+fr]?.v===day){
@@ -189,14 +189,17 @@ async function fillXlsx(buf){
         next["越谷"]=next["越谷"].replace(re,(_,at)=>'<c r="'+a+'"'+at.replace(/ t="[^"]*"/,"")+'><v>'+val+'</v></c>');
       }
     }else kept.push("không thấy dòng ngày "+day);
-    Object.assign(xml,next); done++; log.push(tag+"đã nhập"+note+(kept.length?" (bảng 越谷 chưa ghi: "+kept.join(", ")+")":""));
+    Object.assign(xml,next); done++;days.push([y,mo,day]); log.push(tag+"đã nhập"+note+(kept.length?" (bảng 越谷 chưa ghi: "+kept.join(", ")+")":""));
   }
   if(!done) return {log,done};
   for(const s in xml) zip.file(path(s),xml[s]);
   wbx=/<calcPr/.test(wbx)?wbx.replace(/<calcPr( [^>]*?)?\/>/,(_,a="")=>'<calcPr'+a.replace(/ fullCalcOnLoad="[^"]*"/,"")+' fullCalcOnLoad="1"/>'):wbx.replace("</workbook>",'<calcPr fullCalcOnLoad="1"/></workbook>');
   zip.file("xl/workbook.xml",wbx);
-  return {log,done,zip};
+  return {log,done,zip,days};
 }
+// Tên file: R8越谷報告R8.8月度数値管理表_20.xlsx (R = năm Reiwa, số cuối = ngày mới nhất vừa nhập)
+function fileName(days){const [y,mo,day]=[...days].sort((a,b)=>a[2]-b[2]).pop(),r="R"+(y-2018);
+  return r+"越谷報告"+r+"."+mo+"月度数値管理表_"+day+".xlsx";}
 async function writeExcel(){
   const msg=document.getElementById("msg"), say=t=>msg.textContent=t;
   if(!XBUF||!DATA.size) return say("Hãy chọn file PDF và file Excel trước.");
@@ -204,7 +207,7 @@ async function writeExcel(){
     const r=await fillXlsx(XBUF); say(r.log.join("\n")); if(!r.done)return;
     const dl=await window.claude?.use?.("downloads")||{save:async({filename,data})=>{const l=document.createElement("a");l.href=URL.createObjectURL(data);l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);}};
     if(!dl) return say(msg.textContent+"\nKhông tải được file ở chế độ xem này. Hãy mở trang bằng trình duyệt.");
-    await dl.save({filename:XNAME.replace(/\.xlsx$/i,"")+"_da_nhap.xlsx",data:await r.zip.generateAsync({type:"blob",compression:"DEFLATE"})});
+    await dl.save({filename:fileName(r.days),data:await r.zip.generateAsync({type:"blob",compression:"DEFLATE"})});
     say(msg.textContent+"\nĐã tạo file mới.");
   }catch(e){say("Không tạo được file: "+(e.message||e.code));}
 }
