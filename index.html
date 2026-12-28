@@ -3,22 +3,26 @@
 <title>日報読み取り 越谷店</title>
 <meta name="claude:search" content="Công cụ đọc file PDF báo cáo ngày 現金管理表 của nhà hàng ngay trên trình duyệt. Chọn file để xem số liệu, soạn tin LINE và tải về bản Excel đã nhập số.">
 <style>
-:root{--bg:#f7f5f1;--card:#fff;--fg:#222;--mut:#6b665e;--acc:#1f6f54;--line:#e4e0d8;--warn:#9a4d00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161815;--card:#20231f;--fg:#eee;--mut:#a8a69e;--acc:#7fcfae;--line:#343831;--warn:#ffb870}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#161815;--card:#20231f;--fg:#eee;--mut:#a8a69e;--acc:#7fcfae;--line:#343831;--warn:#ffb870}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;max-width:640px;margin-inline:auto}
-h1{font-size:1.3rem}h2{font-size:1.05rem;color:var(--acc)}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
-input{max-width:100%;font:inherit}p{color:var(--mut)}.w{color:var(--warn)}
+:root{--bg:#f4efe6;--card:#fffdf9;--fg:#222;--mut:#6b665e;--acc:#1d5c45;--line:#e8dfd0;--warn:#9a4d00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141512;--card:#1f221d;--fg:#eee;--mut:#a8a69e;--acc:#8fd6b4;--line:#33372f;--warn:#ffb870}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141512;--card:#1f221d;--fg:#eee;--mut:#a8a69e;--acc:#8fd6b4;--line:#33372f;--warn:#ffb870}
+body{margin:0 auto;max-width:640px;padding:12px;background:var(--bg);color:var(--fg);font:16px/1.6 'Hiragino Kaku Gothic ProN','Yu Gothic UI',Meiryo,system-ui,sans-serif}
+header{background:linear-gradient(150deg,#143d2e,#2c7a5a);color:#fff;border-radius:24px;padding:26px 18px;box-shadow:0 8px 24px #0003;text-align:center}
+header p{color:#e4f3ec;margin:0 0 14px}
+h1{font-size:1.4rem;letter-spacing:.06em;margin:0 0 4px}
+h2{font-size:1.05rem;color:var(--acc);border-left:5px solid #d99a2b;padding-left:10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;box-shadow:0 2px 12px #0000000f}
+input{max-width:100%;font:inherit}p{color:var(--mut)}
+.w{color:var(--warn);background:rgba(255,160,40,.15);border-radius:8px;padding:8px 10px;margin:6px 0}
 table{width:100%;border-collapse:collapse}td{padding:6px 2px;border-top:1px solid var(--line)}td+td{text-align:right;font-variant-numeric:tabular-nums}small{color:var(--mut)}
-h1{margin:0 0 4px}header{background:linear-gradient(135deg,#1f6f54,#2f8f6b);color:#fff;border-radius:18px;padding:20px 16px}header p{color:#e4f3ec;margin:0 0 14px}
-.btn{display:block;text-align:center;background:#fff;color:#155640;font-weight:700;padding:14px;border-radius:12px;cursor:pointer}
+.btn{display:block;background:#fff;color:#155640;font-weight:700;font-size:1.1rem;padding:18px;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px #0003}
 #f{position:absolute;opacity:0;width:1px;height:1px}#f:focus-visible+.btn{outline:3px solid #ffd27a}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cards div{border:1px solid var(--line);border-radius:12px;padding:10px}.cards b{display:block;font-size:1.3rem;color:var(--acc)}
-.w{background:rgba(255,160,40,.15);border-radius:8px;padding:8px 10px;margin:6px 0}
-label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:16px}
-textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
-.copy{width:100%;padding:14px;font:700 16px system-ui,sans-serif;background:#1f6f54;color:#fff;border:0;border-radius:12px;margin-top:8px}
+#xl{width:100%;box-sizing:border-box;padding:14px;margin-top:8px;border:2px dashed var(--line);border-radius:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cards div{background:var(--bg);border-radius:16px;padding:10px}.cards b{display:block;font-size:1.5rem;color:var(--acc)}
+label{font-size:.8rem;color:var(--mut)}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);font-size:16px}
+textarea{width:100%;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.copy{width:100%;border:0;border-radius:999px;background:#1f6f54;color:#fff;font:700 1.1rem system-ui,sans-serif;padding:17px;margin-top:8px}
 </style></head><body>
 <header><h1>日報読み取り 越谷店</h1>
 <p>PDFは端末内だけで読み取ります。元のExcelは変更せず、入力済みのファイルを保存します。</p>
