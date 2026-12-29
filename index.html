@@ -111,9 +111,9 @@ function recalc(mo){
     const fr=e.day+(e.day<=10?11:e.day<=20?12:13),d=e.d;
     for(const [col,val] of [["F",d["レストラン売上"]+d["ケーキ売上"]],["N",(d["レストラン実績P/A"]+d["ケーキ実績P/A"]+(d["実績ガーデニング"]??0))/1440]]){
       const z=ws[col+fr],{r,c}=XLSX.utils.decode_cell(col+fr);
-            if(!Number.isFinite(val)||z?.f||!(col==="F"||!z||z.v===undefined))continue;
+                  if(!Number.isFinite(val)||(z?.f&&col!=="F")||!(col==="F"||!z||z.v===undefined))continue;
       g[r]||=[];for(let j=0;j<=c;j++)if(g[r][j]===undefined)g[r][j]=null;g[r][c]=val;}}
-  const hf=HyperFormula.buildFromSheets(sheets,{licenseKey:"gpl-v3"});
+      const hf=HyperFormula.buildFromSheets(sheets,{licenseKey:"gpl-v3"});
   return (s,a)=>{const id=hf.getSheetId(s);if(id===undefined)return;const {r,c}=XLSX.utils.decode_cell(a);
     const out=hf.getCellValue({sheet:id,row:r,col:c});return out===null||typeof out==="object"?undefined:out;};
 }
@@ -209,16 +209,18 @@ async function fillXlsx(buf){
         const a=col+fr, z=fl[a], re=new RegExp('<c r="'+a+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)');
         // ngày chưa tới, F đang để tạm bằng mục tiêu (cột D) nên được ghi đè
                 const free=col==="F"||!z||z.v===undefined;
-        if(!Number.isFinite(val)||z?.f||!free||!re.test(next["越谷"])){kept.push(a);continue;}
+                if(!Number.isFinite(val)||(z?.f&&col!=="F")||!free||!re.test(next["越谷"])||/<f[^>]*ref=/.test(next["越谷"].match(re)[0])){kept.push(a);continue;}
         next["越谷"]=next["越谷"].replace(re,(_,at)=>'<c r="'+a+'"'+at.replace(/ t="[^"]*"/,"")+'><v>'+val+'</v></c>');
       }
     }else kept.push("日付の行がありません："+day);
     Object.assign(xml,next); done++;days.push([y,mo,day]); log.push(tag+"入力しました"+note+(kept.length?" （越谷シート未入力："+kept.join(", ")+")":""));
   }
-  if(!done) return {log,done};
+    if(!done) return {log,done};
   for(const s in xml) zip.file(path(s),xml[s]);
   wbx=/<calcPr/.test(wbx)?wbx.replace(/<calcPr( [^>]*?)?\/>/,(_,a="")=>'<calcPr'+a.replace(/ fullCalcOnLoad="[^"]*"/,"")+' fullCalcOnLoad="1"/>'):wbx.replace("</workbook>",'<calcPr fullCalcOnLoad="1"/></workbook>');
   zip.file("xl/workbook.xml",wbx);
+  zip.remove("xl/calcChain.xml");
+  for(const q of ["xl/_rels/workbook.xml.rels","[Content_Types].xml"]) zip.file(q,(await rd(q)).replace(/<(Relationship|Override) [^>]*calcChain[^>]*\/>/,""));
   return {log,done,zip,days};
 }
 // Tên file: R8越谷報告R8.8月度数値管理表_20.xlsx (R = năm Reiwa, số cuối = ngày mới nhất vừa nhập)
